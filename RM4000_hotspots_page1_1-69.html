@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>RM-4000 爆炸图 · 第1页 · 1–69 预置热点（可拖动定位）</title>
+<style>
+:root { --accent:#0b5fff; --highlight:#ffd54d; --grid:#e6e6ee; --bg:#f7f7f9; }
+*{box-sizing:border-box;}
+html,body{height:100%;margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,'PingFang SC','Microsoft YaHei',sans-serif;background:var(--bg);}
+.app{display:grid;grid-template-columns:1.2fr 0.8fr;grid-template-rows:auto 1fr;gap:12px;height:100%;padding:12px;}
+header{grid-column:1 / -1;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header h1{font-size:clamp(18px,2vw,22px);margin:0}
+.badge{border:1px solid var(--grid);padding:4px 8px;border-radius:8px;background:#fff}
+.stage{background:#fff;border:1px solid var(--grid);border-radius:10px;overflow:hidden;position:relative;}
+svg{width:100%;height:100%;display:block;touch-action:none;background:#fff;}
+.controls{position:absolute;right:10px;top:10px;background:rgba(255,255,255,0.95);border:1px solid var(--grid);border-radius:10px;padding:8px;display:flex;gap:6px;flex-wrap:wrap}
+.controls button, .controls input{border:1px solid var(--grid);background:#fff;border-radius:8px;padding:6px 8px;font-size:12px}
+.controls button{cursor:pointer}
+.hotspot{fill:rgba(11,95,255,0.12);stroke:var(--accent);stroke-width:1}
+.hotspot:hover{fill:rgba(11,95,255,0.18);cursor:pointer}
+.label{font:16px/1.1 Arial,'Microsoft YaHei',sans-serif;paint-order:stroke;stroke:#fff;stroke-width:4px}
+.part-highlight{filter:drop-shadow(0 0 0.6rem rgba(11,95,255,0.85));}
+.bom{background:#fff;border:1px solid var(--grid);border-radius:10px;padding:10px;display:flex;flex-direction:column;min-width:260px;overflow:hidden}
+.search{display:flex;gap:6px;margin-bottom:8px}
+.search input{width:100%;padding:8px 10px;border:1px solid var(--grid);border-radius:8px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{position:sticky;top:0;background:#fafafa;border-bottom:1px solid var(--grid);padding:8px 6px;text-align:left}
+tbody td{border-bottom:1px solid #f0f0f5;padding:6px}
+tbody tr{transition:background 120ms}
+tbody tr:hover{background:#f9fbff}
+tbody tr.active{background:var(--highlight)}
+.muted{color:#777}
+@media (max-width:980px){.app{grid-template-columns:1fr;grid-template-rows:auto 55vh 1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <h1>RM-4000 爆炸图 · 第1页 · 1–69 预置热点</h1>
+  <div class="badge">拖动热点到编号处 · 点图⇄表格联动 · 支持捏合放大</div>
+</header>
+
+<div class="stage" id="stage">
+  <div class="controls">
+    <button id="btnMode">切换为编辑模式</button>
+    <button id="btnReset">重置视图</button>
+    <button id="btnZoomIn">＋</button>
+    <button id="btnZoomOut">－</button>
+    <button id="btnExport">导出JSON</button>
+    <button id="btnImport">导入JSON</button>
+  </div>
+  <svg id="canvas" viewBox="0 0 1600 1100" aria-label="Exploded">
+    <g id="viewport" transform="translate(0,0) scale(1)">
+      <image id="bg" href="rm4000_page1.png" x="0" y="0" width="1600" height="1100" preserveAspectRatio="xMidYMid meet"></image>
+      <g id="hotspots"></g>
+    </g>
+  </svg>
+</div>
+
+<aside class="bom">
+  <div class="search"><input id="q" placeholder="搜索：编号 / 名称 / PN ..."></div>
+  <div style="overflow:auto;">
+    <table id="bom">
+      <thead><tr><th>序号</th><th>名称</th><th>PN</th><th class="muted">数量</th></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+  <div class="muted" style="margin-top:8px">提示：编辑模式下直接拖动热点（蓝框和编号），表格可直接编辑。</div>
+  <textarea id="jsonArea" style="width:100%;height:120px;margin-top:8px;display:none"></textarea>
+</aside>
+</div>
+
+<script>
+(function(){
+  const svg = document.getElementById('canvas');
+  const viewport = document.getElementById('viewport');
+  const stage = document.getElementById('stage');
+  const hotspots = document.getElementById('hotspots');
+  const tbody = document.getElementById('tbody');
+  const q = document.getElementById('q');
+  let editMode = false;
+  let selected = null;
+
+  let parts = [{"num": "1", "x": 1468, "y": 120, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "2", "x": 1514, "y": 120, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "3", "x": 1560, "y": 120, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "4", "x": 1468, "y": 156, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "5", "x": 1514, "y": 156, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "6", "x": 1560, "y": 156, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "7", "x": 1468, "y": 192, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "8", "x": 1514, "y": 192, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "9", "x": 1560, "y": 192, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "10", "x": 1468, "y": 228, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "11", "x": 1514, "y": 228, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "12", "x": 1560, "y": 228, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "13", "x": 1468, "y": 264, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "14", "x": 1514, "y": 264, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "15", "x": 1560, "y": 264, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "16", "x": 1468, "y": 300, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "17", "x": 1514, "y": 300, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "18", "x": 1560, "y": 300, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "19", "x": 1468, "y": 336, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "20", "x": 1514, "y": 336, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "21", "x": 1560, "y": 336, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "22", "x": 1468, "y": 372, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "23", "x": 1514, "y": 372, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "24", "x": 1560, "y": 372, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "25", "x": 1468, "y": 408, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "26", "x": 1514, "y": 408, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "27", "x": 1560, "y": 408, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "28", "x": 1468, "y": 444, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "29", "x": 1514, "y": 444, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "30", "x": 1560, "y": 444, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "31", "x": 1468, "y": 480, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "32", "x": 1514, "y": 480, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "33", "x": 1560, "y": 480, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "34", "x": 1468, "y": 516, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "35", "x": 1514, "y": 516, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "36", "x": 1560, "y": 516, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "37", "x": 1468, "y": 552, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "38", "x": 1514, "y": 552, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "39", "x": 1560, "y": 552, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "40", "x": 1468, "y": 588, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "41", "x": 1514, "y": 588, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "42", "x": 1560, "y": 588, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "43", "x": 1468, "y": 624, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "44", "x": 1514, "y": 624, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "45", "x": 1560, "y": 624, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "46", "x": 1468, "y": 660, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "47", "x": 1514, "y": 660, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "48", "x": 1560, "y": 660, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "49", "x": 1468, "y": 696, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "50", "x": 1514, "y": 696, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "51", "x": 1560, "y": 696, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "52", "x": 1468, "y": 732, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "53", "x": 1514, "y": 732, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "54", "x": 1560, "y": 732, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "55", "x": 1468, "y": 768, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "56", "x": 1514, "y": 768, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "57", "x": 1560, "y": 768, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "58", "x": 1468, "y": 804, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "59", "x": 1514, "y": 804, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "60", "x": 1560, "y": 804, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "61", "x": 1468, "y": 840, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "62", "x": 1514, "y": 840, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "63", "x": 1560, "y": 840, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "64", "x": 1468, "y": 876, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "65", "x": 1514, "y": 876, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "66", "x": 1560, "y": 876, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "67", "x": 1468, "y": 912, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "68", "x": 1514, "y": 912, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}, {"num": "69", "x": 1560, "y": 912, "w": 36, "h": 24, "name": "", "pn": "", "qty": 1}];
+
+  function renderTable(){
+    tbody.innerHTML = '';
+    const sorted = [...parts].sort((a,b)=>Number(a.num)-Number(b.num));
+    for(const p of sorted){
+      const tr = document.createElement('tr');
+      tr.id = 'row-'+p.num; tr.dataset.num = p.num;
+      tr.innerHTML = '<td>'+p.num+'</td><td contenteditable="true">'+(p.name||'')+'</td><td contenteditable="true">'+(p.pn||'')+'</td><td contenteditable="true">'+(p.qty||1)+'</td>';
+      tr.addEventListener('click', ()=>{ setActive(p.num); });
+      tbody.appendChild(tr);
+    }
+  }
+
+  function setActive(num){
+    Array.from(tbody.children).forEach(r=>r.classList.toggle('active', r.dataset.num==num));
+    Array.from(hotspots.children).forEach(g=>g.classList.toggle('part-highlight', g.dataset.num==num));
+    const row = document.getElementById('row-'+num);
+    if(row) row.scrollIntoView({block:'nearest', behavior:'smooth'});
+  }
+
+  function drawHotspots(){
+    hotspots.innerHTML = '';
+    for(const p of parts){
+      const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+      g.setAttribute('class','part');
+      g.setAttribute('id','part-'+p.num);
+      g.dataset.num = p.num;
+      const r = document.createElementNS('http://www.w3.org/2000/svg','rect');
+      r.setAttribute('class','hotspot');
+      r.setAttribute('x', p.x); r.setAttribute('y', p.y);
+      r.setAttribute('width', p.w||36); r.setAttribute('height', p.h||24);
+      const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+      t.setAttribute('class','label');
+      t.setAttribute('x', p.x); t.setAttribute('y', (p.y-6));
+      t.textContent = p.num;
+      g.appendChild(r); g.appendChild(t); hotspots.appendChild(g);
+
+      g.addEventListener('click', (e)=>{ e.stopPropagation(); setActive(p.num); });
+
+      // 拖动（编辑模式）
+      let dragging=false, sx=0, sy=0;
+      g.addEventListener('pointerdown', e=>{ if(!editMode) return; dragging=true; sx=e.clientX; sy=e.clientY; g.setPointerCapture(e.pointerId); selected=p; setActive(p.num); });
+      g.addEventListener('pointermove', e=>{ if(!dragging) return; const dx=e.clientX-sx, dy=e.clientY-sy; p.x+=dx; p.y+=dy; sx=e.clientX; sy=e.clientY; r.setAttribute('x',p.x); r.setAttribute('y',p.y); t.setAttribute('x',p.x); t.setAttribute('y',p.y-6); });
+      g.addEventListener('pointerup', ()=> dragging=false);
+    }
+  }
+
+  // 搜索
+  q.addEventListener('input', ()=>{
+    const s = q.value.trim().toLowerCase();
+    Array.from(tbody.children).forEach(r=>{
+      r.style.display = r.innerText.toLowerCase().includes(s) ? '' : 'none';
+    });
+  });
+
+  // 视图缩放/平移
+  let scale=1, minScale=0.5, maxScale=8, tx=0, ty=0;
+  let isPanning=false, lx=0, ly=0;
+  function apply(){ viewport.setAttribute('transform','translate('+tx+','+ty+') scale('+scale+')'); }
+  stage.addEventListener('wheel', e=>{
+    e.preventDefault();
+    const rect=svg.getBoundingClientRect();
+    const mx=(e.clientX-rect.left-tx)/scale;
+    const my=(e.clientY-rect.top-ty)/scale;
+    const delta=Math.sign(e.deltaY)*-0.1;
+    const ns=Math.min(maxScale,Math.max(minScale,scale*(1+delta)));
+    tx-=(mx*ns - mx*scale); ty-=(my*ns - my*scale);
+    scale=ns; apply();
+  }, {passive:false});
+  stage.addEventListener('pointerdown', e=>{ isPanning=true; lx=e.clientX; ly=e.clientY; stage.setPointerCapture(e.pointerId); });
+  stage.addEventListener('pointermove', e=>{ if(!isPanning) return; tx+=(e.clientX-lx); ty+=(e.clientY-ly); lx=e.clientX; ly=e.clientY; apply(); });
+  stage.addEventListener('pointerup', ()=> isPanning=false);
+
+  // 控件
+  document.getElementById('btnMode').addEventListener('click', (e)=>{ editMode=!editMode; e.target.textContent = editMode ? '切换为浏览模式' : '切换为编辑模式'; });
+  document.getElementById('btnReset').addEventListener('click', ()=>{ scale=1; tx=0; ty=0; apply(); });
+  document.getElementById('btnZoomIn').addEventListener('click', ()=>{ scale=Math.min(maxScale,scale*1.2); apply(); });
+  document.getElementById('btnZoomOut').addEventListener('click', ()=>{ scale=Math.max(minScale,scale/1.2); apply(); });
+
+  // 导出/导入
+  document.getElementById('btnExport').addEventListener('click', ()=>{
+    const ta=document.getElementById('jsonArea');
+    ta.style.display='block';
+    ta.value=JSON.stringify(parts,null,2);
+    ta.select(); document.execCommand('copy');
+    alert('热点 JSON 已复制到剪贴板');
+  });
+  document.getElementById('btnImport').addEventListener('click', ()=>{
+    const s=prompt('粘贴热点 JSON');
+    if(!s) return;
+    try{ parts=JSON.parse(s); drawHotspots(); renderTable(); }
+    catch(e){ alert('JSON 格式错误'); }
+  });
+
+  drawHotspots(); renderTable();
+})();
+</script>
+</body>
+</html>
