@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>微信订单转换工具</title>
+<style>
+:root { --accent:#0b5fff; --highlight:#ffd54d; --grid:#e6e6ee; --bg:#f7f7f9; --success:#22c55e; --danger:#ef4444; }
+*{box-sizing:border-box;}
+html,body{height:100%;margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,'PingFang SC','Microsoft YaHei',sans-serif;background:var(--bg);}
+.app{max-width:1400px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:16px;min-height:100%}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:clamp(18px,2.5vw,24px);margin:0}
+.badge{border:1px solid var(--grid);padding:4px 10px;border-radius:8px;background:#fff;font-size:13px;color:#555}
+.card{background:#fff;border:1px solid var(--grid);border-radius:10px;padding:16px}
+.card h2{margin:0 0 12px;font-size:16px}
+textarea{width:100%;border:1px solid var(--grid);border-radius:8px;padding:12px;font-family:monospace;font-size:13px;resize:vertical;line-height:1.6}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btn{border:1px solid var(--grid);background:#fff;border-radius:8px;padding:8px 16px;font-size:13px;cursor:pointer;transition:all 120ms}
+.btn:hover{background:#f0f4ff}
+.btn-primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn-primary:hover{background:#0948cc}
+.btn-success{background:var(--success);color:#fff;border-color:var(--success)}
+.btn-success:hover{background:#1aab4a}
+.btn-danger{background:var(--danger);color:#fff;border-color:var(--danger)}
+.btn-danger:hover{background:#d63030}
+.stats{display:flex;gap:16px;flex-wrap:wrap}
+.stat{background:#f0f4ff;border-radius:8px;padding:10px 16px;font-size:14px}
+.stat strong{font-size:20px;color:var(--accent);margin-right:4px}
+.table-wrap{overflow-x:auto;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:900px}
+thead th{position:sticky;top:0;background:#fafafa;border-bottom:2px solid var(--grid);padding:10px 8px;text-align:left;white-space:nowrap;cursor:pointer;user-select:none}
+thead th:hover{background:#f0f4ff}
+tbody td{border-bottom:1px solid #f0f0f5;padding:8px;white-space:nowrap}
+tbody tr{transition:background 120ms}
+tbody tr:hover{background:#f9fbff}
+tbody tr.selected{background:var(--highlight)}
+.field-config{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-top:8px}
+.field-config label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#555}
+.field-config input{padding:6px 8px;border:1px solid var(--grid);border-radius:6px;font-size:13px}
+.error{color:var(--danger);font-size:13px;margin-top:8px}
+.preview-section{display:none}
+.preview-section.active{display:block}
+.copy-msg{color:var(--success);font-size:13px;margin-left:8px;opacity:0;transition:opacity 300ms}
+.copy-msg.show{opacity:1}
+.separator-config{display:flex;align-items:center;gap:12px;margin-top:8px;font-size:13px}
+.separator-config select{padding:6px 8px;border:1px solid var(--grid);border-radius:6px}
+@media print{
+  .no-print{display:none!important}
+  .card{border:none;box-shadow:none}
+  table{font-size:11px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <h1>微信订单转换工具</h1>
+  <div class="badge">粘贴微信订单文本 → 自动解析 → 导出表格/CSV</div>
+</header>
+
+<!-- 输入区域 -->
+<div class="card no-print">
+  <h2>1. 粘贴微信订单文本</h2>
+  <textarea id="rawInput" rows="8" placeholder="将微信收到的订单文本粘贴到这里...&#10;&#10;示例：&#10;1 18-2-26 202501018-001 KPL-MS21-25-AC08-AC09 acde stock 26-A-05 black ACDE Tiemex ACDE"></textarea>
+
+  <div class="separator-config">
+    <span>分隔方式：</span>
+    <select id="separator">
+      <option value="auto">自动检测</option>
+      <option value="space">空格</option>
+      <option value="tab">Tab制表符</option>
+      <option value="comma">逗号 ,</option>
+      <option value="semicolon">分号 ;</option>
+    </select>
+  </div>
+
+  <h2 style="margin-top:16px">2. 字段映射配置</h2>
+  <p style="font-size:13px;color:#777;margin:0 0 8px">修改下方字段名称以匹配您的订单格式（按出现顺序排列）</p>
+  <div class="field-config" id="fieldConfig"></div>
+  <div class="actions">
+    <button class="btn btn-primary" id="btnParse">解析订单</button>
+    <button class="btn" id="btnSample">填入示例数据</button>
+    <button class="btn" id="btnClear">清空</button>
+  </div>
+  <div class="error" id="error"></div>
+</div>
+
+<!-- 结果区域 -->
+<div class="preview-section" id="resultSection">
+  <div class="card">
+    <h2>3. 解析结果</h2>
+    <div class="stats" id="stats"></div>
+    <div class="actions no-print">
+      <button class="btn btn-success" id="btnExportCSV">导出 CSV</button>
+      <button class="btn btn-success" id="btnCopyTable">复制表格</button>
+      <button class="btn" id="btnPrint">打印</button>
+      <button class="btn" id="btnCopyText">复制为文本格式</button>
+      <span class="copy-msg" id="copyMsg">已复制!</span>
+    </div>
+    <div class="table-wrap">
+      <table id="orderTable">
+        <thead id="orderHead"></thead>
+        <tbody id="orderBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+(function(){
+  // 默认字段配置
+  const DEFAULT_FIELDS = [
+    {key:'qty',       label:'数量'},
+    {key:'date',      label:'日期'},
+    {key:'orderNo',   label:'订单号'},
+    {key:'model',     label:'型号'},
+    {key:'source',    label:'来源'},
+    {key:'stockType', label:'库存类型'},
+    {key:'location',  label:'货架号'},
+    {key:'color',     label:'颜色'},
+    {key:'brand1',    label:'品牌'},
+    {key:'brand2',    label:'品牌2'},
+    {key:'brand3',    label:'品牌3'}
+  ];
+
+  const SAMPLE_DATA = `1 18-2-26 202501018-001 KPL-MS21-25-AC08-AC09 acde stock 26-A-05 black ACDE Tiemex ACDE
+1 18-2-26 202501018-002 KPL-MS21-25-AC08-AC09 acde stock 26-A-05 black ACDE Tiemex ACDE
+1 18-2-26 202501018-003 KPL-MS21-25-AC08-AC09 acde stock 26-A-05 black ACDE Tiemex ACDE
+1 18-2-26 202501018-004 KPL-MS21-25-AC08-AC09 acde stock 26-A-05 black ACDE Tiemex ACDE
+1 18-2-26 202501018-005 KPL-MS21-25-AC08-AC09 acde stock 26-A-05 black ACDE Tiemex ACDE`;
+
+  let fields = JSON.parse(JSON.stringify(DEFAULT_FIELDS));
+  let parsedOrders = [];
+
+  // 保存/加载字段配置
+  function saveFields(){
+    try{ localStorage.setItem('wechat_order_fields', JSON.stringify(fields)); }catch(e){}
+  }
+  function loadFields(){
+    try{
+      const saved = localStorage.getItem('wechat_order_fields');
+      if(saved) fields = JSON.parse(saved);
+    }catch(e){}
+  }
+
+  // 渲染字段配置
+  function renderFieldConfig(){
+    const container = document.getElementById('fieldConfig');
+    container.innerHTML = '';
+    fields.forEach((f,i) => {
+      const label = document.createElement('label');
+      label.innerHTML = '<span>字段 '+(i+1)+'</span>';
+      const input = document.createElement('input');
+      input.value = f.label;
+      input.placeholder = '字段名称';
+      input.addEventListener('input', ()=>{ f.label = input.value; saveFields(); });
+      label.appendChild(input);
+      container.appendChild(label);
+    });
+
+    // 添加/删除字段按钮
+    const addBtn = document.createElement('label');
+    addBtn.innerHTML = '<span>&nbsp;</span>';
+    const addInput = document.createElement('button');
+    addInput.className = 'btn';
+    addInput.textContent = '+ 添加字段';
+    addInput.style.marginTop = '0';
+    addInput.addEventListener('click', ()=>{
+      fields.push({key:'field'+(fields.length+1), label:'字段'+(fields.length+1)});
+      saveFields();
+      renderFieldConfig();
+    });
+    addBtn.appendChild(addInput);
+    container.appendChild(addBtn);
+
+    if(fields.length > 1){
+      const rmBtn = document.createElement('label');
+      rmBtn.innerHTML = '<span>&nbsp;</span>';
+      const rmInput = document.createElement('button');
+      rmInput.className = 'btn btn-danger';
+      rmInput.textContent = '- 删除末尾字段';
+      rmInput.style.marginTop = '0';
+      rmInput.addEventListener('click', ()=>{
+        fields.pop();
+        saveFields();
+        renderFieldConfig();
+      });
+      rmBtn.appendChild(rmInput);
+      container.appendChild(rmBtn);
+    }
+  }
+
+  // 检测分隔符
+  function detectSeparator(text){
+    const sel = document.getElementById('separator').value;
+    if(sel === 'tab') return /\t+/;
+    if(sel === 'comma') return /,\s*/;
+    if(sel === 'semicolon') return /;\s*/;
+    if(sel === 'space') return /\s+/;
+
+    // 自动检测
+    const firstLine = text.trim().split('\n')[0];
+    if(firstLine.includes('\t')) return /\t+/;
+    if(firstLine.includes(';')) return /;\s*/;
+    if(firstLine.split(',').length > 3) return /,\s*/;
+    return /\s+/;
+  }
+
+  // 解析订单
+  function parseOrders(text){
+    const lines = text.trim().split('\n').filter(l => l.trim());
+    const sep = detectSeparator(text);
+    const orders = [];
+    const errors = [];
+
+    lines.forEach((line, idx) => {
+      const parts = line.trim().split(sep).filter(p => p);
+      if(parts.length === 0) return;
+
+      const order = {};
+      fields.forEach((f, i) => {
+        order[f.key] = i < parts.length ? parts[i] : '';
+      });
+
+      // 如果行有多余字段，合并到最后一个字段
+      if(parts.length > fields.length){
+        const lastKey = fields[fields.length - 1].key;
+        const extra = parts.slice(fields.length - 1).join(' ');
+        order[lastKey] = extra;
+      }
+
+      order._line = idx + 1;
+      orders.push(order);
+    });
+
+    return {orders, errors};
+  }
+
+  // 渲染表格
+  function renderTable(orders){
+    const head = document.getElementById('orderHead');
+    const body = document.getElementById('orderBody');
+
+    head.innerHTML = '<tr><th>#</th>' + fields.map(f => '<th>'+f.label+'</th>').join('') + '</tr>';
+    body.innerHTML = '';
+
+    orders.forEach((order, idx) => {
+      const tr = document.createElement('tr');
+      let cells = '<td>'+(idx+1)+'</td>';
+      fields.forEach(f => {
+        cells += '<td>'+(order[f.key]||'')+'</td>';
+      });
+      tr.innerHTML = cells;
+      body.appendChild(tr);
+    });
+  }
+
+  // 渲染统计
+  function renderStats(orders){
+    const statsEl = document.getElementById('stats');
+    const totalQty = orders.reduce((sum, o) => sum + (parseInt(o.qty)||0), 0);
+    const uniqueModels = new Set(orders.map(o => o.model)).size;
+    const uniqueOrders = new Set(orders.map(o => o.orderNo)).size;
+
+    statsEl.innerHTML =
+      '<div class="stat"><strong>'+orders.length+'</strong> 行订单</div>' +
+      '<div class="stat"><strong>'+totalQty+'</strong> 总数量</div>' +
+      '<div class="stat"><strong>'+uniqueModels+'</strong> 种型号</div>' +
+      '<div class="stat"><strong>'+uniqueOrders+'</strong> 个订单号</div>';
+  }
+
+  // 导出CSV
+  function exportCSV(orders){
+    const BOM = '\uFEFF';
+    const header = fields.map(f => '"'+f.label+'"').join(',');
+    const rows = orders.map(o =>
+      fields.map(f => '"'+(o[f.key]||'').replace(/"/g,'""')+'"').join(',')
+    );
+    const csv = BOM + header + '\n' + rows.join('\n');
+    const blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const now = new Date();
+    a.download = '订单_' + now.getFullYear() + (now.getMonth()+1+'').padStart(2,'0') + (now.getDate()+'').padStart(2,'0') + '_' + (now.getHours()+'').padStart(2,'0') + (now.getMinutes()+'').padStart(2,'0') + '.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // 复制表格为文本
+  function copyAsText(orders){
+    const header = fields.map(f => f.label).join('\t');
+    const rows = orders.map(o =>
+      fields.map(f => o[f.key]||'').join('\t')
+    );
+    return header + '\n' + rows.join('\n');
+  }
+
+  // 复制HTML表格
+  function copyTableHTML(){
+    const table = document.getElementById('orderTable');
+    const range = document.createRange();
+    range.selectNode(table);
+    window.getSelection().removeAllRanges();
+    window.getSelection().addRange(range);
+    document.execCommand('copy');
+    window.getSelection().removeAllRanges();
+    showCopyMsg();
+  }
+
+  function showCopyMsg(){
+    const msg = document.getElementById('copyMsg');
+    msg.classList.add('show');
+    setTimeout(()=> msg.classList.remove('show'), 2000);
+  }
+
+  // 事件绑定
+  document.getElementById('btnParse').addEventListener('click', ()=>{
+    const text = document.getElementById('rawInput').value.trim();
+    const errorEl = document.getElementById('error');
+    errorEl.textContent = '';
+
+    if(!text){
+      errorEl.textContent = '请先粘贴订单文本';
+      return;
+    }
+
+    const {orders, errors} = parseOrders(text);
+    if(orders.length === 0){
+      errorEl.textContent = '未能解析出任何订单行';
+      return;
+    }
+
+    parsedOrders = orders;
+    renderTable(orders);
+    renderStats(orders);
+    document.getElementById('resultSection').classList.add('active');
+
+    if(errors.length > 0){
+      errorEl.textContent = '部分行解析有问题：' + errors.join('; ');
+    }
+  });
+
+  document.getElementById('btnSample').addEventListener('click', ()=>{
+    document.getElementById('rawInput').value = SAMPLE_DATA;
+  });
+
+  document.getElementById('btnClear').addEventListener('click', ()=>{
+    document.getElementById('rawInput').value = '';
+    document.getElementById('error').textContent = '';
+    document.getElementById('resultSection').classList.remove('active');
+    parsedOrders = [];
+  });
+
+  document.getElementById('btnExportCSV').addEventListener('click', ()=>{
+    if(parsedOrders.length > 0) exportCSV(parsedOrders);
+  });
+
+  document.getElementById('btnCopyTable').addEventListener('click', ()=>{
+    copyTableHTML();
+  });
+
+  document.getElementById('btnCopyText').addEventListener('click', ()=>{
+    if(parsedOrders.length > 0){
+      navigator.clipboard.writeText(copyAsText(parsedOrders)).then(()=> showCopyMsg());
+    }
+  });
+
+  document.getElementById('btnPrint').addEventListener('click', ()=>{
+    window.print();
+  });
+
+  // 初始化
+  loadFields();
+  renderFieldConfig();
+})();
+</script>
+</body>
+</html>
