@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1a73e8">
+<title>产品拍照归档</title>
+<link rel="manifest" href='data:application/json,{"name":"产品拍照归档","short_name":"拍照归档","start_url":".","display":"standalone","background_color":"#f5f5f5","theme_color":"#1a73e8"}'>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --primary: #1a73e8;
+    --primary-dark: #1557b0;
+    --success: #34a853;
+    --warning: #f9ab00;
+    --danger: #ea4335;
+    --bg: #f5f5f5;
+    --card: #ffffff;
+    --text: #202124;
+    --text-secondary: #5f6368;
+    --border: #dadce0;
+    --radius: 12px;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 0 0 100px 0;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Header */
+  .header {
+    background: var(--primary);
+    color: white;
+    padding: 16px 20px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  }
+  .header h1 { font-size: 20px; font-weight: 600; }
+  .header .status {
+    font-size: 13px;
+    opacity: 0.9;
+    margin-top: 4px;
+    display: flex;
+    gap: 12px;
+  }
+
+  /* Section */
+  .section {
+    background: var(--card);
+    margin: 12px;
+    border-radius: var(--radius);
+    padding: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  .section-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-title .icon { font-size: 18px; }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 24px;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: inherit;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary {
+    background: var(--primary);
+    color: white;
+    width: 100%;
+  }
+  .btn-primary:active { background: var(--primary-dark); }
+  .btn-primary:disabled {
+    background: #94baf7;
+    cursor: not-allowed;
+    transform: none;
+  }
+  .btn-secondary {
+    background: #e8f0fe;
+    color: var(--primary);
+    width: 100%;
+  }
+  .btn-success {
+    background: var(--success);
+    color: white;
+    width: 100%;
+  }
+  .btn-success:disabled {
+    background: #8fc79e;
+    cursor: not-allowed;
+    transform: none;
+  }
+  .btn-outline {
+    background: transparent;
+    color: var(--text-secondary);
+    border: 1px solid var(--border);
+    padding: 8px 16px;
+    font-size: 13px;
+  }
+  .btn-group {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .btn-group .btn { flex: 1; }
+
+  /* Hidden file inputs */
+  .file-input { display: none; }
+
+  /* Photo Gallery */
+  .gallery {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .gallery-empty {
+    text-align: center;
+    padding: 24px;
+    color: var(--text-secondary);
+    font-size: 14px;
+    width: 100%;
+  }
+  .thumb {
+    position: relative;
+    width: calc(33.333% - 6px);
+    aspect-ratio: 1;
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: pointer;
+    border: 2px solid transparent;
+  }
+  .thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .thumb.is-nameplate { border-color: var(--warning); }
+  .thumb .badge {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    background: var(--warning);
+    color: white;
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-weight: 600;
+  }
+  .thumb .delete-btn {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 22px;
+    height: 22px;
+    background: rgba(0,0,0,0.6);
+    color: white;
+    border: none;
+    border-radius: 50%;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    line-height: 1;
+  }
+  .thumb .photo-index {
+    position: absolute;
+    bottom: 4px;
+    right: 4px;
+    background: rgba(0,0,0,0.5);
+    color: white;
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 4px;
+  }
+
+  /* Context Menu */
+  .context-menu {
+    position: fixed;
+    background: var(--card);
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+    z-index: 200;
+    overflow: hidden;
+    min-width: 140px;
+  }
+  .context-menu-item {
+    padding: 12px 16px;
+    font-size: 14px;
+    cursor: pointer;
+    border: none;
+    background: none;
+    width: 100%;
+    text-align: left;
+    font-family: inherit;
+  }
+  .context-menu-item:active { background: var(--bg); }
+  .context-menu-overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    z-index: 199;
+  }
+
+  /* OCR Section */
+  .ocr-input-group {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .ocr-input {
+    flex: 1;
+    padding: 10px 12px;
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    font-size: 16px;
+    font-family: "SF Mono", "Fira Code", monospace;
+    letter-spacing: 1px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .ocr-input:focus { border-color: var(--primary); }
+  .ocr-input::placeholder { letter-spacing: 0; font-family: inherit; }
+  .progress-bar {
+    width: 100%;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    margin: 12px 0;
+    overflow: hidden;
+    display: none;
+  }
+  .progress-bar.active { display: block; }
+  .progress-bar .fill {
+    height: 100%;
+    background: var(--primary);
+    border-radius: 2px;
+    transition: width 0.3s;
+    width: 0%;
+  }
+  .ocr-status {
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin-top: 8px;
+  }
+  .ocr-raw {
+    margin-top: 8px;
+    font-size: 13px;
+  }
+  .ocr-raw summary {
+    cursor: pointer;
+    color: var(--text-secondary);
+  }
+  .ocr-raw pre {
+    background: var(--bg);
+    padding: 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    margin-top: 6px;
+    white-space: pre-wrap;
+    word-break: break-all;
+    max-height: 120px;
+    overflow-y: auto;
+  }
+
+  /* Modal */
+  .modal-overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.9);
+    z-index: 300;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-overlay img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    border-radius: 4px;
+  }
+  .modal-close {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    width: 36px;
+    height: 36px;
+    background: rgba(255,255,255,0.2);
+    color: white;
+    border: none;
+    border-radius: 50%;
+    font-size: 20px;
+    cursor: pointer;
+    z-index: 301;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 80px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0,0,0,0.8);
+    color: white;
+    padding: 10px 20px;
+    border-radius: 20px;
+    font-size: 14px;
+    z-index: 400;
+    animation: fadeInOut 2.5s ease;
+    pointer-events: none;
+  }
+  @keyframes fadeInOut {
+    0% { opacity: 0; transform: translateX(-50%) translateY(10px); }
+    15% { opacity: 1; transform: translateX(-50%) translateY(0); }
+    75% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+
+  /* Crop Modal */
+  .crop-modal {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.95);
+    z-index: 300;
+    display: flex;
+    flex-direction: column;
+  }
+  .crop-header {
+    padding: 12px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: white;
+  }
+  .crop-header .title { font-size: 15px; }
+  .crop-canvas-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    position: relative;
+  }
+  .crop-canvas-wrap canvas {
+    max-width: 100%;
+    max-height: 100%;
+  }
+  .crop-hint {
+    color: rgba(255,255,255,0.7);
+    text-align: center;
+    padding: 8px;
+    font-size: 13px;
+  }
+  .crop-actions {
+    padding: 12px 16px;
+    display: flex;
+    gap: 8px;
+  }
+  .crop-actions .btn { flex: 1; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>产品拍照归档</h1>
+  <div class="status">
+    <span id="photoCount">已拍 0 张</span>
+    <span id="serialDisplay">序列号: 未识别</span>
+  </div>
+</div>
+
+<!-- Camera Section -->
+<div class="section">
+  <div class="section-title"><span class="icon">📷</span> 拍照 / 选择照片</div>
+  <input type="file" accept="image/*" capture="environment" class="file-input" id="cameraInput">
+  <input type="file" accept="image/*" multiple class="file-input" id="galleryInput">
+  <button class="btn btn-primary" onclick="triggerCamera()">拍照</button>
+  <div class="btn-group">
+    <button class="btn btn-secondary" onclick="triggerGallery()">从相册选择</button>
+    <button class="btn btn-outline" onclick="clearAll()" id="clearBtn" style="display:none">清空全部</button>
+  </div>
+  <div style="margin-top:10px; font-size:13px; color:var(--text-secondary)">
+    提示: 第一张照片默认为铭牌照片，长按其他照片可设为铭牌
+  </div>
+</div>
+
+<!-- Gallery Section -->
+<div class="section" id="gallerySection" style="display:none">
+  <div class="section-title"><span class="icon">🖼️</span> 已拍照片</div>
+  <div class="gallery" id="gallery"></div>
+</div>
+
+<!-- OCR Section -->
+<div class="section" id="ocrSection" style="display:none">
+  <div class="section-title"><span class="icon">🔍</span> 序列号识别</div>
+  <button class="btn btn-primary" onclick="runOCR()" id="ocrBtn">识别铭牌序列号</button>
+  <div class="progress-bar" id="progressBar">
+    <div class="fill" id="progressFill"></div>
+  </div>
+  <div class="ocr-status" id="ocrStatus"></div>
+  <div style="margin-top:12px">
+    <label style="font-size:13px; color:var(--text-secondary); display:block; margin-bottom:6px">序列号（可手动修改）</label>
+    <div class="ocr-input-group">
+      <input type="text" class="ocr-input" id="serialInput" placeholder="等待识别或手动输入...">
+    </div>
+  </div>
+  <details class="ocr-raw" id="ocrRawSection" style="display:none">
+    <summary>查看完整识别文本</summary>
+    <pre id="ocrRawText"></pre>
+  </details>
+</div>
+
+<!-- Export Section -->
+<div class="section" id="exportSection" style="display:none">
+  <div class="section-title"><span class="icon">📦</span> 导出下载</div>
+  <button class="btn btn-success" onclick="downloadZip()" id="downloadBtn">下载 ZIP 归档</button>
+  <div style="margin-top:8px; font-size:13px; color:var(--text-secondary)" id="exportHint">
+    将以序列号命名文件夹，包含铭牌及所有产品照片
+  </div>
+</div>
+
+<!-- Scripts -->
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3/dist/jszip.min.js"></script>
+<script>
+// ===== State =====
+const state = {
+  photos: [],         // { id, blob, dataUrl, isNameplate }
+  serialNumber: '',
+  ocrStatus: 'idle',  // idle | processing | done | error
+  ocrRawText: '',
+  nextId: 1,
+};
+
+// ===== Camera =====
+function triggerCamera() {
+  document.getElementById('cameraInput').click();
+}
+function triggerGallery() {
+  document.getElementById('galleryInput').click();
+}
+
+document.getElementById('cameraInput').addEventListener('change', handleFiles);
+document.getElementById('galleryInput').addEventListener('change', handleFiles);
+
+function handleFiles(e) {
+  const files = Array.from(e.target.files);
+  if (!files.length) return;
+
+  files.forEach(file => {
+    const isFirst = state.photos.length === 0;
+    const photo = {
+      id: state.nextId++,
+      blob: file,
+      dataUrl: URL.createObjectURL(file),
+      isNameplate: isFirst,
+    };
+    state.photos.push(photo);
+  });
+
+  e.target.value = '';
+  renderAll();
+  if (state.photos.length === 1) {
+    showToast('第一张照片已标记为铭牌');
+  }
+}
+
+// ===== Rendering =====
+function renderAll() {
+  renderGallery();
+  updateHeader();
+  updateSections();
+}
+
+function updateHeader() {
+  document.getElementById('photoCount').textContent = `已拍 ${state.photos.length} 张`;
+  const sn = document.getElementById('serialInput')?.value || state.serialNumber;
+  document.getElementById('serialDisplay').textContent = sn ? `序列号: ${sn}` : '序列号: 未识别';
+}
+
+function updateSections() {
+  const hasPhotos = state.photos.length > 0;
+  document.getElementById('gallerySection').style.display = hasPhotos ? '' : 'none';
+  document.getElementById('ocrSection').style.display = hasPhotos ? '' : 'none';
+  document.getElementById('exportSection').style.display = hasPhotos ? '' : 'none';
+  document.getElementById('clearBtn').style.display = hasPhotos ? '' : 'none';
+}
+
+function renderGallery() {
+  const container = document.getElementById('gallery');
+  container.innerHTML = '';
+
+  if (state.photos.length === 0) {
+    container.innerHTML = '<div class="gallery-empty">暂无照片</div>';
+    return;
+  }
+
+  state.photos.forEach((photo, idx) => {
+    const div = document.createElement('div');
+    div.className = 'thumb' + (photo.isNameplate ? ' is-nameplate' : '');
+
+    const img = document.createElement('img');
+    img.src = photo.dataUrl;
+    img.alt = `照片 ${idx + 1}`;
+    div.appendChild(img);
+
+    if (photo.isNameplate) {
+      const badge = document.createElement('span');
+      badge.className = 'badge';
+      badge.textContent = '铭牌';
+      div.appendChild(badge);
+    }
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'delete-btn';
+    delBtn.textContent = '×';
+    delBtn.onclick = (e) => { e.stopPropagation(); deletePhoto(photo.id); };
+    div.appendChild(delBtn);
+
+    const indexLabel = document.createElement('span');
+    indexLabel.className = 'photo-index';
+    indexLabel.textContent = idx + 1;
+    div.appendChild(indexLabel);
+
+    // Tap to view full size
+    div.onclick = () => showFullImage(photo.dataUrl);
+
+    // Long press to set as nameplate
+    let pressTimer;
+    div.addEventListener('touchstart', (e) => {
+      pressTimer = setTimeout(() => {
+        showContextMenu(e.touches[0].clientX, e.touches[0].clientY, photo.id);
+      }, 500);
+    }, { passive: true });
+    div.addEventListener('touchend', () => clearTimeout(pressTimer));
+    div.addEventListener('touchmove', () => clearTimeout(pressTimer));
+
+    container.appendChild(div);
+  });
+}
+
+function deletePhoto(id) {
+  const idx = state.photos.findIndex(p => p.id === id);
+  if (idx === -1) return;
+  URL.revokeObjectURL(state.photos[idx].dataUrl);
+  state.photos.splice(idx, 1);
+  renderAll();
+}
+
+function clearAll() {
+  if (!confirm('确定清空所有照片？')) return;
+  state.photos.forEach(p => URL.revokeObjectURL(p.dataUrl));
+  state.photos = [];
+  state.serialNumber = '';
+  state.ocrStatus = 'idle';
+  state.ocrRawText = '';
+  document.getElementById('serialInput').value = '';
+  document.getElementById('ocrRawSection').style.display = 'none';
+  document.getElementById('ocrStatus').textContent = '';
+  renderAll();
+}
+
+// ===== Context Menu =====
+function showContextMenu(x, y, photoId) {
+  removeContextMenu();
+  const overlay = document.createElement('div');
+  overlay.className = 'context-menu-overlay';
+  overlay.onclick = removeContextMenu;
+
+  const menu = document.createElement('div');
+  menu.className = 'context-menu';
+  menu.style.left = Math.min(x, window.innerWidth - 160) + 'px';
+  menu.style.top = Math.min(y, window.innerHeight - 100) + 'px';
+
+  const setNameplateBtn = document.createElement('button');
+  setNameplateBtn.className = 'context-menu-item';
+  setNameplateBtn.textContent = '设为铭牌照片';
+  setNameplateBtn.onclick = () => {
+    state.photos.forEach(p => p.isNameplate = (p.id === photoId));
+    removeContextMenu();
+    renderAll();
+    showToast('已设为铭牌照片');
+  };
+  menu.appendChild(setNameplateBtn);
+
+  const deleteBtn = document.createElement('button');
+  deleteBtn.className = 'context-menu-item';
+  deleteBtn.style.color = 'var(--danger)';
+  deleteBtn.textContent = '删除照片';
+  deleteBtn.onclick = () => {
+    removeContextMenu();
+    deletePhoto(photoId);
+  };
+  menu.appendChild(deleteBtn);
+
+  document.body.appendChild(overlay);
+  document.body.appendChild(menu);
+}
+
+function removeContextMenu() {
+  document.querySelectorAll('.context-menu, .context-menu-overlay').forEach(el => el.remove());
+}
+
+// ===== Full Image Modal =====
+function showFullImage(src) {
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.onclick = () => overlay.remove();
+
+  const closeBtn = document.createElement('button');
+  closeBtn.className = 'modal-close';
+  closeBtn.textContent = '×';
+  closeBtn.onclick = () => overlay.remove();
+
+  const img = document.createElement('img');
+  img.src = src;
+
+  overlay.appendChild(closeBtn);
+  overlay.appendChild(img);
+  document.body.appendChild(overlay);
+}
+
+// ===== OCR =====
+async function runOCR() {
+  const nameplate = state.photos.find(p => p.isNameplate);
+  if (!nameplate) {
+    showToast('请先标记铭牌照片');
+    return;
+  }
+
+  const btn = document.getElementById('ocrBtn');
+  btn.disabled = true;
+  btn.textContent = '识别中...';
+  state.ocrStatus = 'processing';
+
+  const progressBar = document.getElementById('progressBar');
+  const progressFill = document.getElementById('progressFill');
+  const statusEl = document.getElementById('ocrStatus');
+  progressBar.classList.add('active');
+  progressFill.style.width = '0%';
+  statusEl.textContent = '正在加载 OCR 引擎...';
+
+  try {
+    // Preprocess the image
+    const processedBlob = await preprocessImage(nameplate.blob);
+
+    const worker = await Tesseract.createWorker('eng', 1, {
+      logger: (m) => {
+        if (m.status === 'recognizing text') {
+          progressFill.style.width = Math.round(m.progress * 100) + '%';
+          statusEl.textContent = `识别中... ${Math.round(m.progress * 100)}%`;
+        }
+      }
+    });
+
+    const { data } = await worker.recognize(processedBlob);
+    await worker.terminate();
+
+    state.ocrRawText = data.text;
+    state.ocrStatus = 'done';
+
+    // Extract serial number candidates
+    const candidates = data.text.match(/[A-Z0-9][-A-Z0-9_.]{3,}/gi) || [];
+    const best = candidates.sort((a, b) => b.length - a.length)[0] || '';
+
+    state.serialNumber = best;
+    document.getElementById('serialInput').value = best;
+
+    progressFill.style.width = '100%';
+    statusEl.textContent = best
+      ? `识别完成 (置信度: ${Math.round(data.confidence)}%)`
+      : '未能自动提取序列号，请查看完整文本后手动输入';
+
+    document.getElementById('ocrRawText').textContent = data.text || '（无文本）';
+    document.getElementById('ocrRawSection').style.display = '';
+
+    updateHeader();
+
+    if (best) {
+      showToast(`序列号: ${best}`);
+    }
+  } catch (err) {
+    state.ocrStatus = 'error';
+    statusEl.textContent = '识别失败: ' + err.message;
+    progressFill.style.width = '0%';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '识别铭牌序列号';
+    setTimeout(() => progressBar.classList.remove('active'), 1500);
+  }
+}
+
+function preprocessImage(blob) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      // Resize if too large
+      let w = img.width, h = img.height;
+      const maxDim = 2000;
+      if (w > maxDim || h > maxDim) {
+        const scale = maxDim / Math.max(w, h);
+        w = Math.round(w * scale);
+        h = Math.round(h * scale);
+      }
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+
+      // Grayscale + contrast enhancement
+      const imageData = ctx.getImageData(0, 0, w, h);
+      const d = imageData.data;
+      for (let i = 0; i < d.length; i += 4) {
+        let gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        // Adaptive threshold with bias toward keeping text
+        gray = gray > 140 ? 255 : 0;
+        d[i] = d[i + 1] = d[i + 2] = gray;
+      }
+      ctx.putImageData(imageData, 0, 0);
+      canvas.toBlob(resolve, 'image/png');
+      URL.revokeObjectURL(img.src);
+    };
+    img.src = URL.createObjectURL(blob);
+  });
+}
+
+// ===== Serial Input Sync =====
+document.getElementById('serialInput').addEventListener('input', (e) => {
+  state.serialNumber = e.target.value.trim();
+  updateHeader();
+});
+
+// ===== ZIP Download =====
+async function downloadZip() {
+  const serial = document.getElementById('serialInput').value.trim();
+  if (!serial) {
+    showToast('请先输入或识别序列号');
+    return;
+  }
+  if (state.photos.length === 0) {
+    showToast('没有照片可以导出');
+    return;
+  }
+
+  const btn = document.getElementById('downloadBtn');
+  btn.disabled = true;
+  btn.textContent = '正在生成...';
+
+  try {
+    const zip = new JSZip();
+    const folder = zip.folder(serial);
+
+    // Sanitize serial for filename
+    const safeName = serial.replace(/[<>:"/\\|?*]/g, '_');
+
+    let photoIdx = 1;
+    for (const photo of state.photos) {
+      const ext = getExtension(photo.blob.type);
+      let filename;
+      if (photo.isNameplate) {
+        filename = `铭牌.${ext}`;
+      } else {
+        filename = `照片_${String(photoIdx).padStart(2, '0')}.${ext}`;
+        photoIdx++;
+      }
+      folder.file(filename, photo.blob);
+    }
+
+    const content = await zip.generateAsync({ type: 'blob' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(content);
+    a.download = `${safeName}.zip`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+
+    showToast(`已下载 ${safeName}.zip`);
+  } catch (err) {
+    showToast('导出失败: ' + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '下载 ZIP 归档';
+  }
+}
+
+function getExtension(mimeType) {
+  const map = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic' };
+  return map[mimeType] || 'jpg';
+}
+
+// ===== Toast =====
+function showToast(msg) {
+  const existing = document.querySelector('.toast');
+  if (existing) existing.remove();
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2500);
+}
+</script>
+</body>
+</html>
